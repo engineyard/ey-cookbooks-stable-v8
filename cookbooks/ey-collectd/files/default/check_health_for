@@ -104,14 +104,16 @@ function check_ntpd {
     ORIGINAL_OUTPUT="$(/usr/bin/ntpq -pn 2>&1)"
     count=0
     total=0
-    for host in $(echo "${ORIGINAL_OUTPUT}" | tail -n +3| awk '{print $1}' | sed 's/[+*x#o\\\-]//')
+    # Stack v8 runs ntpsec, whose ntpdate rejects -p and prints no commas, so the
+    # per-peer offset is read from the ntpq output captured above instead.
+    # Columns: remote refid st t when poll reach delay offset jitter. The offset
+    # (column 9) is in milliseconds. Skip peers that have never answered (reach 0)
+    # and the pool/INIT placeholders (stratum 16).
+    for offset_ms in $(echo "${ORIGINAL_OUTPUT}" | tail -n +3 | awk '$3 < 16 && $7 != "0" && $9 ~ /^[-+]?[0-9]+([.][0-9]+)?$/ {print $9}')
     do
-      offset=$(/usr/sbin/ntpdate -p 1 -q ${host}|head -n 1| awk -F, '{print $3}' |awk '{print $2}')
-      if [[ ! -z $offset ]]
-      then
-        total=$(echo $total '+' $offset | bc)
-        count=$(($count + 1))
-      fi
+      offset=$(echo "scale=6; ${offset_ms} / 1000" | bc)
+      total=$(echo $total '+' $offset | bc)
+      count=$(($count + 1))
     done
     if [[ $count -eq 0 ]]
     then

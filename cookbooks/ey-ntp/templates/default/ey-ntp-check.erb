@@ -1,9 +1,9 @@
 #!/bin/bash
 
 restart_ntp() {
-    logger -t 'ntp_check' "EY: ntpd ${1}; restarting ntpd"
-    /etc/init.d/ntp restart
-    [[ $? -ne 0 ]] && logger -t 'ntp_check' "EY: /etc/init.d/ntp restart exited non-zero!"
+    logger -t 'ntp_check' "EY: ntpd ${1}; restarting ntpsec"
+    systemctl restart ntpsec
+    [[ $? -ne 0 ]] && logger -t 'ntp_check' "EY: systemctl restart ntpsec exited non-zero!"
 }
 
 # field 5 is the time since we last spoke to a peer
@@ -13,6 +13,7 @@ if ntpq -pn | tail -n+3 | awk '{print $5}' | grep -q '\([2-9][0-9]h\|[0-9]\+d\)'
     restart_ntp "stale NTP peers detected"
 fi
 
-if ! /etc/init.d/ntp status ; then
+# Stack v8 runs ntpsec (ntpsec.service, aliased ntp.service); there is no /etc/init.d/ntp
+if ! systemctl is-active --quiet ntpsec ; then
     restart_ntp "status check failed"
 fi
